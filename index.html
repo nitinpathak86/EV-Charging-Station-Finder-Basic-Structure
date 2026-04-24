@@ -1,0 +1,1841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EVCharge - Interactive Charging Station Finder</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        :root {
+            --primary: #2ecc71;
+            --primary-dark: #27ae60;
+            --secondary: #3498db;
+            --dark: #2c3e50;
+            --light: #ecf0f1;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --chatbot-bg: #f8f9fa;
+            --chatbot-msg-user: #e3f2fd;
+            --chatbot-msg-bot: #ffffff;
+        }
+
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+
+        /* Header Styles */
+        header {
+            background-color: white;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            animation: slideDown 0.5s ease-out;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-100%); }
+            to { transform: translateY(0); }
+        }
+
+        .navbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 0;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .logo i {
+            font-size: 1.8rem;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 25px;
+        }
+
+        .nav-links a {
+            text-decoration: none;
+            color: var(--dark);
+            font-weight: 500;
+            transition: color 0.3s;
+            position: relative;
+        }
+
+        .nav-links a::after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -5px;
+            left: 0;
+            background-color: var(--primary);
+            transition: width 0.3s;
+        }
+
+        .nav-links a:hover::after {
+            width: 100%;
+        }
+
+        .nav-links a:hover {
+            color: var(--primary);
+        }
+
+        .auth-buttons {
+            display: flex;
+            gap: 15px;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: none;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Hero Section */
+        .hero {
+            padding: 80px 0;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .hero::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320"><path fill="%23ffffff" fill-opacity="0.1" d="M0,96L48,112C96,128,192,160,288,186.7C384,213,480,235,576,213.3C672,192,768,128,864,128C960,128,1056,192,1152,192C1248,192,1344,128,1392,96L1440,64L1440,320L1392,320C1344,320,1248,320,1152,320C1056,320,960,320,864,320C768,320,672,320,576,320C480,320,384,320,288,320C192,320,96,320,48,320L0,320Z"></path></svg>');
+            background-size: cover;
+            background-position: center;
+        }
+
+        .hero-content {
+            position: relative;
+            z-index: 1;
+            animation: fadeInUp 1s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from { 
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to { 
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hero h1 {
+            font-size: 2.8rem;
+            margin-bottom: 20px;
+        }
+
+        .hero p {
+            font-size: 1.2rem;
+            max-width: 700px;
+            margin: 0 auto 30px;
+        }
+
+        .search-box {
+            background: white;
+            border-radius: 50px;
+            padding: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+            display: flex;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1); }
+            50% { box-shadow: 0 5px 20px rgba(0, 0, 0, 0.2); }
+            100% { box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1); }
+        }
+
+        .search-box input {
+            flex: 1;
+            border: none;
+            padding: 15px 20px;
+            border-radius: 50px;
+            font-size: 1rem;
+            outline: none;
+        }
+
+        .search-box button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            padding: 15px 30px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .search-box button:hover {
+            background: var(--primary-dark);
+        }
+
+        /* Features Section */
+        .features {
+            padding: 80px 0;
+            background: white;
+        }
+
+        .section-title {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        .section-title h2 {
+            font-size: 2.2rem;
+            color: var(--dark);
+            margin-bottom: 15px;
+        }
+
+        .section-title p {
+            color: #777;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 30px;
+        }
+
+        .feature-card {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            text-align: center;
+            transition: transform 0.3s, box-shadow 0.3s;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        .feature-card.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .feature-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .feature-icon {
+            width: 70px;
+            height: 70px;
+            background: var(--light);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            color: var(--primary);
+            font-size: 1.8rem;
+            transition: transform 0.3s;
+        }
+
+        .feature-card:hover .feature-icon {
+            transform: scale(1.1) rotate(5deg);
+        }
+
+        .feature-card h3 {
+            margin-bottom: 15px;
+            color: var(--dark);
+        }
+
+        /* Map Section */
+        .map-section {
+            padding: 80px 0;
+            background: #f5f7fa;
+        }
+
+        .map-container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .map-wrapper {
+            flex: 1;
+            min-width: 300px;
+            height: 500px;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+            width: 250px;
+            z-index: 500;
+        }
+
+        .stations-list {
+            flex: 1;
+            min-width: 300px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+
+        .station-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: transform 0.3s;
+            cursor: pointer;
+        }
+
+        .station-card:hover {
+            transform: translateX(5px);
+        }
+
+        .station-card.active {
+            border-left: 4px solid var(--primary);
+        }
+
+        .station-info h3 {
+            margin-bottom: 5px;
+            color: var(--dark);
+        }
+
+        .station-info p {
+            color: #777;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+
+        .station-status {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.9rem;
+        }
+
+        .status-available {
+            color: var(--primary);
+        }
+
+        .status-busy {
+            color: var(--warning);
+        }
+
+        .status-offline {
+            color: var(--danger);
+        }
+
+        /* Booking Section */
+        .booking-section {
+            padding: 80px 0;
+            background: white;
+        }
+
+        .booking-container {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+        }
+
+        .booking-form {
+            flex: 1;
+            min-width: 300px;
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+            color: var(--dark);
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 12px 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1rem;
+            outline: none;
+            transition: border 0.3s;
+        }
+
+        .form-group input:focus, .form-group select:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 2px rgba(46, 204, 113, 0.2);
+        }
+
+        .booking-summary {
+            flex: 1;
+            min-width: 300px;
+            background: var(--light);
+            border-radius: 10px;
+            padding: 30px;
+        }
+
+        .summary-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.05);
+        }
+
+        .summary-card h3 {
+            margin-bottom: 15px;
+            color: var(--dark);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+        }
+
+        .total {
+            font-weight: 700;
+            font-size: 1.1rem;
+            border-top: 1px solid #eee;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+
+        /* Chatbot Styles */
+        .chatbot-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            width: 350px;
+            max-width: 90vw;
+            transition: all 0.3s ease;
+        }
+
+        .chatbot-header {
+            background: var(--primary);
+            color: white;
+            padding: 15px;
+            border-radius: 10px 10px 0 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .chatbot-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .chatbot-title i {
+            font-size: 1.2rem;
+        }
+
+        .chatbot-toggle {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+
+        .chatbot-body {
+            background: var(--chatbot-bg);
+            height: 400px;
+            display: flex;
+            flex-direction: column;
+            border-radius: 0 0 10px 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            overflow: hidden;
+        }
+
+        .chatbot-messages {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 10px 15px;
+            border-radius: 18px;
+            line-height: 1.4;
+            animation: messageFadeIn 0.3s ease;
+        }
+
+        @keyframes messageFadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .bot-message {
+            background: var(--chatbot-msg-bot);
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .user-message {
+            background: var(--chatbot-msg-user);
+            align-self: flex-end;
+            border-bottom-right-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+        }
+
+        .chatbot-input {
+            display: flex;
+            padding: 15px;
+            border-top: 1px solid #e0e0e0;
+            background: white;
+        }
+
+        .chatbot-input input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+            font-size: 0.9rem;
+        }
+
+        .chatbot-input button {
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            margin-left: 10px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .chatbot-input button:hover {
+            background: var(--primary-dark);
+        }
+
+        .quick-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .quick-action {
+            background: white;
+            border: 1px solid #e0e0e0;
+            border-radius: 15px;
+            padding: 5px 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .quick-action:hover {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+
+        .chatbot-minimized .chatbot-body {
+            display: none;
+        }
+
+        /* Footer */
+        footer {
+            background: var(--dark);
+            color: white;
+            padding: 60px 0 20px;
+        }
+
+        .footer-content {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 40px;
+            margin-bottom: 40px;
+        }
+
+        .footer-column h3 {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+        }
+
+        .footer-column ul {
+            list-style: none;
+        }
+
+        .footer-column ul li {
+            margin-bottom: 10px;
+        }
+
+        .footer-column ul li a {
+            color: #bbb;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+
+        .footer-column ul li a:hover {
+            color: white;
+        }
+
+        .social-links {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .social-links a {
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            transition: background 0.3s, transform 0.3s;
+        }
+
+        .social-links a:hover {
+            background: var(--primary);
+            transform: translateY(-3px);
+        }
+
+        .copyright {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            color: #bbb;
+            font-size: 0.9rem;
+        }
+
+        /* Modal */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            animation: modalFadeIn 0.3s ease-out;
+        }
+
+        @keyframes modalFadeIn {
+            from { 
+                opacity: 0;
+                transform: scale(0.8);
+            }
+            to { 
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-header h2 {
+            color: var(--dark);
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            color: #777;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .navbar {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            .nav-links {
+                gap: 15px;
+            }
+
+            .hero h1 {
+                font-size: 2.2rem;
+            }
+
+            .hero p {
+                font-size: 1rem;
+            }
+
+            .chatbot-container {
+                width: 300px;
+            }
+        }
+
+        /* Loading Animation */
+        .loader {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 10px 15px;
+            background: var(--chatbot-msg-bot);
+            border-radius: 18px;
+            align-self: flex-start;
+            border-bottom-left-radius: 5px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+            width: fit-content;
+        }
+
+        .typing-dot {
+            width: 8px;
+            height: 8px;
+            background: #999;
+            border-radius: 50%;
+            animation: typingAnimation 1.4s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(1) { animation-delay: 0s; }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        @keyframes typingAnimation {
+            0%, 60%, 100% { transform: translateY(0); }
+            30% { transform: translateY(-5px); }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header>
+        <div class="container">
+            <nav class="navbar">
+                <div class="logo">
+                    <i class="fas fa-bolt"></i>
+                    <span>EVCharge</span>
+                </div>
+                <div class="nav-links">
+                    <a href="#" class="active">Home</a>
+                    <a href="#stations">Find Stations</a>
+                    <a href="#booking">Bookings</a>
+                    <a href="#">Pricing</a>
+                    <a href="#">About</a>
+                </div>
+                <div class="auth-buttons">
+                    <button class="btn btn-outline">Login</button>
+                    <button class="btn btn-primary">Sign Up</button>
+                </div>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <h1>Find & Book EV Charging Stations</h1>
+                <p>Locate available charging stations near you and book your slot in advance to avoid waiting times.</p>
+                <div class="search-box">
+                    <input type="text" id="location-search" placeholder="Enter your location...">
+                    <button id="search-btn">Search Stations</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Features Section -->
+    <section class="features">
+        <div class="container">
+            <div class="section-title">
+                <h2>Why Choose EVCharge?</h2>
+                <p>We provide the best experience for electric vehicle owners to find and book charging stations.</p>
+            </div>
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-map-marker-alt"></i>
+                    </div>
+                    <h3>Real-Time Location</h3>
+                    <p>Find charging stations near your current location with real-time availability status.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-calendar-check"></i>
+                    </div>
+                    <h3>Easy Booking</h3>
+                    <p>Book your charging slot in advance to avoid waiting times and plan your journey.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="fas fa-bolt"></i>
+                    </div>
+                    <h3>Multiple Connectors</h3>
+                    <p>Support for all types of EV connectors including Type 2, CCS, CHAdeMO, and more.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Map Section -->
+    <section class="map-section" id="stations">
+        <div class="container">
+            <div class="section-title">
+                <h2>Find Charging Stations Near You</h2>
+                <p>Browse available stations on the map and check real-time availability.</p>
+            </div>
+            <div class="map-container">
+                <div class="map-wrapper">
+                    <div id="map"></div>
+                    <div class="map-overlay">
+                        <h3>Filter Stations</h3>
+                        <div class="form-group">
+                            <label>Connector Type</label>
+                            <select id="connector-filter">
+                                <option>All Types</option>
+                                <option>Type 2</option>
+                                <option>CCS</option>
+                                <option>CHAdeMO</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Power Output</label>
+                            <select id="power-filter">
+                                <option>Any Power</option>
+                                <option>Up to 22kW</option>
+                                <option>50kW+ (Fast)</option>
+                                <option>150kW+ (Rapid)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="stations-list" id="stations-list">
+                    <!-- Stations will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Booking Section -->
+    <section class="booking-section" id="booking">
+        <div class="container">
+            <div class="section-title">
+                <h2>Book Your Charging Slot</h2>
+                <p>Select your preferred station, time, and duration to book your charging session.</p>
+            </div>
+            <div class="booking-container">
+                <div class="booking-form">
+                    <h3>Booking Details</h3>
+                    <div class="form-group">
+                        <label>Select Station</label>
+                        <select id="station-select">
+                            <option value="">Select a station first</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Vehicle Type</label>
+                        <select id="vehicle-type">
+                            <option>Tesla Model 3</option>
+                            <option>Nissan Leaf</option>
+                            <option>BMW i3</option>
+                            <option>Audi e-tron</option>
+                            <option>Other</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Charging Date</label>
+                        <input type="date" id="charging-date">
+                    </div>
+                    <div class="form-group">
+                        <label>Start Time</label>
+                        <input type="time" id="start-time">
+                    </div>
+                    <div class="form-group">
+                        <label>Duration</label>
+                        <select id="duration">
+                            <option value="30">30 minutes</option>
+                            <option value="60">1 hour</option>
+                            <option value="90">1.5 hours</option>
+                            <option value="120">2 hours</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-primary" id="book-btn" style="width:100%;padding:15px;font-size:1.1rem;">
+                        <span id="book-text">Book Now</span>
+                        <div class="loader" id="book-loader" style="display:none;"></div>
+                    </button>
+                </div>
+                <div class="booking-summary">
+                    <div class="summary-card">
+                        <h3>Booking Summary</h3>
+                        <div class="summary-item">
+                            <span>Station:</span>
+                            <span id="summary-station">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>Date & Time:</span>
+                            <span id="summary-datetime">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>Duration:</span>
+                            <span id="summary-duration">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>Connector Type:</span>
+                            <span id="summary-connector">-</span>
+                        </div>
+                        <div class="summary-item">
+                            <span>Charging Speed:</span>
+                            <span id="summary-speed">-</span>
+                        </div>
+                        <div class="summary-item total">
+                            <span>Total Cost:</span>
+                            <span id="summary-cost">-</span>
+                        </div>
+                    </div>
+                    <div class="summary-card">
+                        <h3>Station Information</h3>
+                        <p><strong>Address:</strong> <span id="info-address">-</span></p>
+                        <p><strong>Facilities:</strong> <span id="info-facilities">-</span></p>
+                        <p><strong>Payment Methods:</strong> <span id="info-payment">-</span></p>
+                        <p><strong>Operating Hours:</strong> <span id="info-hours">-</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer>
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-column">
+                    <h3>EVCharge</h3>
+                    <p>The easiest way to find and book EV charging stations across the country.</p>
+                    <div class="social-links">
+                        <a href="#"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#"><i class="fab fa-twitter"></i></a>
+                        <a href="#"><i class="fab fa-instagram"></i></a>
+                        <a href="#"><i class="fab fa-linkedin-in"></i></a>
+                    </div>
+                </div>
+                <div class="footer-column">
+                    <h3>Quick Links</h3>
+                    <ul>
+                        <li><a href="#">Home</a></li>
+                        <li><a href="#stations">Find Stations</a></li>
+                        <li><a href="#booking">Bookings</a></li>
+                        <li><a href="#">Pricing</a></li>
+                        <li><a href="#">About Us</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h3>Support</h3>
+                    <ul>
+                        <li><a href="#">Help Center</a></li>
+                        <li><a href="#">FAQs</a></li>
+                        <li><a href="#">Contact Us</a></li>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="#">Terms of Service</a></li>
+                    </ul>
+                </div>
+                <div class="footer-column">
+                    <h3>Contact Info</h3>
+                    <ul>
+                        <li><i class="fas fa-map-marker-alt"></i> 123 Tech Park, Innovation City</li>
+                        <li><i class="fas fa-phone"></i> +1 (555) 123-4567</li>
+                        <li><i class="fas fa-envelope"></i> support@evcharge.com</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="copyright">
+                <p>&copy; 2023 EVCharge. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- AI Chatbot -->
+    <div class="chatbot-container" id="chatbot">
+        <div class="chatbot-header">
+            <div class="chatbot-title">
+                <i class="fas fa-robot"></i>
+                <span>EV Assistant</span>
+            </div>
+            <button class="chatbot-toggle" id="chatbot-toggle">
+                <i class="fas fa-minus"></i>
+            </button>
+        </div>
+        <div class="chatbot-body">
+            <div class="chatbot-messages" id="chatbot-messages">
+                <div class="message bot-message">
+                    Hello! I'm your EV charging assistant. How can I help you today?
+                    <div class="quick-actions">
+                        <div class="quick-action" data-action="find-stations">Find charging stations</div>
+                        <div class="quick-action" data-action="help-booking">Help with booking</div>
+                        <div class="quick-action" data-action="ev-advice">EV advice</div>
+                    </div>
+                </div>
+            </div>
+            <div class="chatbot-input">
+                <input type="text" id="chatbot-input" placeholder="Type your message...">
+                <button id="chatbot-send"><i class="fas fa-paper-plane"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div class="modal" id="confirmation-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Booking Confirmed!</h2>
+                <button class="close-modal">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>Your charging session has been successfully booked.</p>
+                <div class="summary-card" style="margin-top: 20px;">
+                    <h3>Booking Details</h3>
+                    <div class="summary-item">
+                        <span>Station:</span>
+                        <span id="confirm-station">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Date & Time:</span>
+                        <span id="confirm-datetime">-</span>
+                    </div>
+                    <div class="summary-item">
+                        <span>Duration:</span>
+                        <span id="confirm-duration">-</span>
+                    </div>
+                    <div class="summary-item total">
+                        <span>Total Cost:</span>
+                        <span id="confirm-cost">-</span>
+                    </div>
+                </div>
+                <button class="btn btn-primary" style="width:100%;margin-top:20px;" id="close-confirmation">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sample data for charging stations
+        const stations = [
+            {
+                id: 1,
+                name: "Green Energy Station",
+                address: "123 Green Street, Eco City",
+                lat: 40.7128,
+                lng: -74.0060,
+                connectors: ["Type 2", "CCS"],
+                power: "50kW",
+                available: 2,
+                total: 4,
+                status: "available",
+                facilities: "Restrooms, Café, Free Wi-Fi",
+                payment: "Credit Card, EVCharge Wallet, PayPal",
+                hours: "24/7",
+                price: 0.25 // per minute
+            },
+            {
+                id: 2,
+                name: "City Central Hub",
+                address: "456 Central Avenue, Downtown",
+                lat: 40.7282,
+                lng: -73.9942,
+                connectors: ["Type 2", "CCS", "CHAdeMO"],
+                power: "150kW",
+                available: 0,
+                total: 8,
+                status: "busy",
+                facilities: "Restrooms, Lounge, Snack Bar",
+                payment: "Credit Card, EVCharge Wallet",
+                hours: "6:00 AM - 11:00 PM",
+                price: 0.35
+            },
+            {
+                id: 3,
+                name: "Mall Parking Station",
+                address: "789 Shopping Mall, Retail District",
+                lat: 40.7505,
+                lng: -73.9934,
+                connectors: ["Type 2"],
+                power: "22kW",
+                available: 4,
+                total: 6,
+                status: "available",
+                facilities: "Mall Access, Food Court",
+                payment: "Credit Card, EVCharge Wallet",
+                hours: "9:00 AM - 10:00 PM",
+                price: 0.20
+            },
+            {
+                id: 4,
+                name: "Highway Rest Stop",
+                address: "Highway 95, Mile Marker 42",
+                lat: 40.7589,
+                lng: -73.9851,
+                connectors: ["CCS", "CHAdeMO"],
+                power: "350kW",
+                available: 1,
+                total: 4,
+                status: "available",
+                facilities: "Restrooms, Vending Machines",
+                payment: "Credit Card, EVCharge Wallet, Cash",
+                hours: "24/7",
+                price: 0.45
+            },
+            {
+                id: 5,
+                name: "Community Center",
+                address: "321 Community Lane, Suburbia",
+                lat: 40.6892,
+                lng: -74.0445,
+                connectors: ["Type 2"],
+                power: "11kW",
+                available: 0,
+                total: 2,
+                status: "offline",
+                facilities: "Community Center Access",
+                payment: "EVCharge Wallet Only",
+                hours: "8:00 AM - 8:00 PM",
+                price: 0.15
+            }
+        ];
+
+        // AI Chatbot responses and logic
+        const chatbotResponses = {
+            greetings: [
+                "Hello! I'm your EV charging assistant. How can I help you today?",
+                "Hi there! I'm here to help with all your EV charging needs.",
+                "Welcome! I can help you find charging stations, book slots, or answer EV questions."
+            ],
+            findStations: [
+                "I can help you find charging stations. What's your current location or area?",
+                "Looking for charging stations? Tell me your location and I'll find the best options.",
+                "I'll help you locate charging stations. Where are you right now?"
+            ],
+            helpBooking: [
+                "I can assist with booking a charging station. Have you selected a station yet?",
+                "Need help booking a charging slot? Let me guide you through the process.",
+                "I'll help you book a charging session. Which station are you interested in?"
+            ],
+            evAdvice: [
+                "I can provide advice on EV charging. Are you looking for tips on charging efficiency, battery care, or something else?",
+                "I'm happy to share EV advice. What specific topic are you interested in?",
+                "I can help with EV-related questions. What would you like to know about electric vehicles?"
+            ],
+            fallback: [
+                "I'm not sure I understand. Could you rephrase that?",
+                "I'm still learning! Can you try asking in a different way?",
+                "I didn't catch that. Could you provide more details?"
+            ]
+        };
+
+        // Initialize the application when DOM is loaded
+        document.addEventListener('DOMContentLoaded', function() {
+            // Initialize map
+            initMap();
+            
+            // Populate stations list
+            populateStationsList();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Initialize animations
+            initAnimations();
+            
+            // Set default date to tomorrow
+            setDefaultDate();
+            
+            // Initialize chatbot
+            initChatbot();
+        });
+
+        // Initialize the map with Leaflet
+        function initMap() {
+            // Create map centered on New York
+            const map = L.map('map').setView([40.7128, -74.0060], 13);
+            
+            // Add tile layer
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            // Add markers for each station
+            stations.forEach(station => {
+                // Choose marker color based on status
+                let markerColor = 'green';
+                if (station.status === 'busy') markerColor = 'orange';
+                if (station.status === 'offline') markerColor = 'red';
+                
+                // Create custom icon
+                const icon = L.divIcon({
+                    html: `<div style="background-color: ${markerColor}; width: 20px; height: 20px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.2);"></div>`,
+                    className: 'station-marker',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+                
+                // Add marker to map
+                const marker = L.marker([station.lat, station.lng], { icon: icon }).addTo(map);
+                
+                // Add popup with station info
+                marker.bindPopup(`
+                    <div style="min-width: 200px;">
+                        <h3 style="margin: 0 0 10px; color: #2c3e50;">${station.name}</h3>
+                        <p style="margin: 0 0 5px; font-size: 14px;">${station.address}</p>
+                        <p style="margin: 0 0 5px; font-size: 14px;">
+                            <strong>Connectors:</strong> ${station.connectors.join(', ')}
+                        </p>
+                        <p style="margin: 0 0 5px; font-size: 14px;">
+                            <strong>Power:</strong> ${station.power}
+                        </p>
+                        <p style="margin: 0 0 5px; font-size: 14px;">
+                            <strong>Available:</strong> ${station.available}/${station.total}
+                        </p>
+                        <button class="btn btn-primary" style="width: 100%; margin-top: 10px;" onclick="selectStation(${station.id})">
+                            Select Station
+                        </button>
+                    </div>
+                `);
+            });
+        }
+
+        // Populate the stations list
+        function populateStationsList() {
+            const stationsList = document.getElementById('stations-list');
+            stationsList.innerHTML = '';
+            
+            stations.forEach(station => {
+                const stationCard = document.createElement('div');
+                stationCard.className = 'station-card';
+                stationCard.dataset.id = station.id;
+                
+                let statusClass = 'status-available';
+                let statusText = `${station.available} Available`;
+                
+                if (station.status === 'busy') {
+                    statusClass = 'status-busy';
+                    statusText = 'Busy';
+                } else if (station.status === 'offline') {
+                    statusClass = 'status-offline';
+                    statusText = 'Offline';
+                }
+                
+                stationCard.innerHTML = `
+                    <div class="station-info">
+                        <h3>${station.name}</h3>
+                        <p><i class="fas fa-map-marker-alt"></i> ${getRandomDistance()} away</p>
+                        <p>${station.connectors.length} Connectors • ${station.power} Charging</p>
+                    </div>
+                    <div class="station-status">
+                        <i class="fas fa-circle ${statusClass}"></i>
+                        <span>${statusText}</span>
+                    </div>
+                `;
+                
+                stationCard.addEventListener('click', () => selectStation(station.id));
+                stationsList.appendChild(stationCard);
+            });
+        }
+
+        // Set up all event listeners
+        function setupEventListeners() {
+            // Search button
+            document.getElementById('search-btn').addEventListener('click', handleSearch);
+            
+            // Location search input (allow Enter key)
+            document.getElementById('location-search').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') handleSearch();
+            });
+            
+            // Booking form inputs
+            document.getElementById('station-select').addEventListener('change', updateBookingSummary);
+            document.getElementById('vehicle-type').addEventListener('change', updateBookingSummary);
+            document.getElementById('charging-date').addEventListener('change', updateBookingSummary);
+            document.getElementById('start-time').addEventListener('change', updateBookingSummary);
+            document.getElementById('duration').addEventListener('change', updateBookingSummary);
+            
+            // Book button
+            document.getElementById('book-btn').addEventListener('click', handleBooking);
+            
+            // Modal close buttons
+            document.querySelector('.close-modal').addEventListener('click', closeModal);
+            document.getElementById('close-confirmation').addEventListener('click', closeModal);
+            
+            // Close modal when clicking outside
+            document.getElementById('confirmation-modal').addEventListener('click', function(e) {
+                if (e.target === this) closeModal();
+            });
+            
+            // Filter changes
+            document.getElementById('connector-filter').addEventListener('change', filterStations);
+            document.getElementById('power-filter').addEventListener('change', filterStations);
+        }
+
+        // Initialize animations
+        function initAnimations() {
+            // Animate feature cards on scroll
+            const featureCards = document.querySelectorAll('.feature-card');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('visible');
+                    }
+                });
+            }, { threshold: 0.1 });
+            
+            featureCards.forEach(card => {
+                observer.observe(card);
+            });
+        }
+
+        // Initialize chatbot
+        function initChatbot() {
+            const chatbotToggle = document.getElementById('chatbot-toggle');
+            const chatbot = document.getElementById('chatbot');
+            const chatbotSend = document.getElementById('chatbot-send');
+            const chatbotInput = document.getElementById('chatbot-input');
+            const chatbotMessages = document.getElementById('chatbot-messages');
+            
+            // Toggle chatbot visibility
+            chatbotToggle.addEventListener('click', function() {
+                chatbot.classList.toggle('chatbot-minimized');
+                const icon = chatbotToggle.querySelector('i');
+                if (chatbot.classList.contains('chatbot-minimized')) {
+                    icon.className = 'fas fa-plus';
+                } else {
+                    icon.className = 'fas fa-minus';
+                    chatbotInput.focus();
+                }
+            });
+            
+            // Send message on button click
+            chatbotSend.addEventListener('click', sendChatbotMessage);
+            
+            // Send message on Enter key
+            chatbotInput.addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') sendChatbotMessage();
+            });
+            
+            // Quick action buttons
+            document.querySelectorAll('.quick-action').forEach(button => {
+                button.addEventListener('click', function() {
+                    const action = this.getAttribute('data-action');
+                    handleQuickAction(action);
+                });
+            });
+            
+            // Function to send a message
+            function sendChatbotMessage() {
+                const message = chatbotInput.value.trim();
+                if (message) {
+                    // Add user message
+                    addMessageToChatbot(message, 'user');
+                    chatbotInput.value = '';
+                    
+                    // Show typing indicator
+                    showTypingIndicator();
+                    
+                    // Process message and generate response
+                    setTimeout(() => {
+                        removeTypingIndicator();
+                        const response = generateChatbotResponse(message);
+                        addMessageToChatbot(response, 'bot');
+                    }, 1000);
+                }
+            }
+            
+            // Function to add a message to the chatbot
+            function addMessageToChatbot(message, sender) {
+                const messageElement = document.createElement('div');
+                messageElement.className = `message ${sender}-message`;
+                messageElement.textContent = message;
+                
+                // Add quick actions for bot messages
+                if (sender === 'bot') {
+                    const quickActions = document.createElement('div');
+                    quickActions.className = 'quick-actions';
+                    
+                    // Add relevant quick actions based on message content
+                    if (message.includes('location') || message.includes('station')) {
+                        quickActions.innerHTML = `
+                            <div class="quick-action" data-action="find-stations">Find charging stations</div>
+                            <div class="quick-action" data-action="help-booking">Help with booking</div>
+                        `;
+                    } else if (message.includes('booking') || message.includes('book')) {
+                        quickActions.innerHTML = `
+                            <div class="quick-action" data-action="find-stations">Find stations first</div>
+                            <div class="quick-action" data-action="ev-advice">EV advice</div>
+                        `;
+                    } else if (message.includes('advice') || message.includes('tip')) {
+                        quickActions.innerHTML = `
+                            <div class="quick-action" data-action="find-stations">Find stations</div>
+                            <div class="quick-action" data-action="help-booking">Help with booking</div>
+                        `;
+                    } else {
+                        quickActions.innerHTML = `
+                            <div class="quick-action" data-action="find-stations">Find charging stations</div>
+                            <div class="quick-action" data-action="help-booking">Help with booking</div>
+                            <div class="quick-action" data-action="ev-advice">EV advice</div>
+                        `;
+                    }
+                    
+                    messageElement.appendChild(quickActions);
+                    
+                    // Add event listeners to new quick action buttons
+                    quickActions.querySelectorAll('.quick-action').forEach(button => {
+                        button.addEventListener('click', function() {
+                            const action = this.getAttribute('data-action');
+                            handleQuickAction(action);
+                        });
+                    });
+                }
+                
+                chatbotMessages.appendChild(messageElement);
+                chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+            }
+            
+            // Function to show typing indicator
+            function showTypingIndicator() {
+                const typingElement = document.createElement('div');
+                typingElement.className = 'typing-indicator';
+                typingElement.id = 'typing-indicator';
+                typingElement.innerHTML = `
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                    <div class="typing-dot"></div>
+                `;
+                chatbotMessages.appendChild(typingElement);
+                chatbotMessages.scrollTop = chatbotMessages.scrollHeight;
+            }
+            
+            // Function to remove typing indicator
+            function removeTypingIndicator() {
+                const typingIndicator = document.getElementById('typing-indicator');
+                if (typingIndicator) {
+                    typingIndicator.remove();
+                }
+            }
+            
+            // Function to generate chatbot response
+            function generateChatbotResponse(message) {
+                const lowerMessage = message.toLowerCase();
+                
+                // Greetings
+                if (lowerMessage.includes('hello') || lowerMessage.includes('hi') || lowerMessage.includes('hey')) {
+                    return getRandomResponse(chatbotResponses.greetings);
+                }
+                
+                // Find stations
+                if (lowerMessage.includes('station') || lowerMessage.includes('find') || lowerMessage.includes('location') || lowerMessage.includes('near')) {
+                    return getRandomResponse(chatbotResponses.findStations);
+                }
+                
+                // Help with booking
+                if (lowerMessage.includes('book') || lowerMessage.includes('reserve') || lowerMessage.includes('slot')) {
+                    return getRandomResponse(chatbotResponses.helpBooking);
+                }
+                
+                // EV advice
+                if (lowerMessage.includes('advice') || lowerMessage.includes('tip') || lowerMessage.includes('help') || 
+                    lowerMessage.includes('battery') || lowerMessage.includes('charge') || lowerMessage.includes('ev')) {
+                    return getRandomResponse(chatbotResponses.evAdvice);
+                }
+                
+                // Fallback
+                return getRandomResponse(chatbotResponses.fallback);
+            }
+            
+            // Function to handle quick actions
+            function handleQuickAction(action) {
+                let response = '';
+                
+                switch(action) {
+                    case 'find-stations':
+                        response = getRandomResponse(chatbotResponses.findStations);
+                        break;
+                    case 'help-booking':
+                        response = getRandomResponse(chatbotResponses.helpBooking);
+                        break;
+                    case 'ev-advice':
+                        response = getRandomResponse(chatbotResponses.evAdvice);
+                        break;
+                    default:
+                        response = getRandomResponse(chatbotResponses.fallback);
+                }
+                
+                addMessageToChatbot(response, 'bot');
+            }
+            
+            // Function to get a random response from an array
+            function getRandomResponse(responses) {
+                return responses[Math.floor(Math.random() * responses.length)];
+            }
+        }
+
+        // Set default date to tomorrow
+        function setDefaultDate() {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            const formattedDate = tomorrow.toISOString().split('T')[0];
+            document.getElementById('charging-date').value = formattedDate;
+            
+            // Set default time to 10:00 AM
+            document.getElementById('start-time').value = '10:00';
+            
+            // Update summary with default values
+            updateBookingSummary();
+        }
+
+        // Handle location search
+        function handleSearch() {
+            const locationInput = document.getElementById('location-search');
+            const location = locationInput.value.trim();
+            
+            if (location) {
+                // In a real app, this would geocode the location and update the map
+                alert(`Searching for stations near: ${location}`);
+                
+                // Simulate search results
+                const randomStation = stations[Math.floor(Math.random() * stations.length)];
+                selectStation(randomStation.id);
+                
+                // Scroll to stations section
+                document.getElementById('stations').scrollIntoView({ behavior: 'smooth' });
+            } else {
+                alert('Please enter a location to search');
+            }
+        }
+
+        // Select a station and update the form
+        function selectStation(stationId) {
+            const station = stations.find(s => s.id === stationId);
+            if (!station) return;
+            
+            // Update station select dropdown
+            const stationSelect = document.getElementById('station-select');
+            stationSelect.innerHTML = '';
+            
+            const option = document.createElement('option');
+            option.value = station.id;
+            option.textContent = `${station.name} (${getRandomDistance()} away)`;
+            stationSelect.appendChild(option);
+            
+            // Update station information
+            document.getElementById('info-address').textContent = station.address;
+            document.getElementById('info-facilities').textContent = station.facilities;
+            document.getElementById('info-payment').textContent = station.payment;
+            document.getElementById('info-hours').textContent = station.hours;
+            
+            // Update active state in stations list
+            document.querySelectorAll('.station-card').forEach(card => {
+                card.classList.remove('active');
+                if (parseInt(card.dataset.id) === stationId) {
+                    card.classList.add('active');
+                }
+            });
+            
+            // Update booking summary
+            updateBookingSummary();
+            
+            // Scroll to booking section
+            document.getElementById('booking').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // Update booking summary based on form inputs
+        function updateBookingSummary() {
+            const stationSelect = document.getElementById('station-select');
+            const dateInput = document.getElementById('charging-date');
+            const timeInput = document.getElementById('start-time');
+            const durationSelect = document.getElementById('duration');
+            
+            // Get selected station
+            const stationId = parseInt(stationSelect.value);
+            const station = stations.find(s => s.id === stationId);
+            
+            if (station) {
+                // Format date for display
+                let displayDate = 'Tomorrow';
+                if (dateInput.value) {
+                    const date = new Date(dateInput.value);
+                    displayDate = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+                }
+                
+                // Calculate cost
+                const duration = parseInt(durationSelect.value);
+                const cost = (duration * station.price).toFixed(2);
+                
+                // Update summary
+                document.getElementById('summary-station').textContent = station.name;
+                document.getElementById('summary-datetime').textContent = `${displayDate}, ${timeInput.value || '10:00 AM'}`;
+                document.getElementById('summary-duration').textContent = `${duration} minutes`;
+                document.getElementById('summary-connector').textContent = station.connectors.join(', ');
+                document.getElementById('summary-speed').textContent = station.power;
+                document.getElementById('summary-cost').textContent = `$${cost}`;
+            } else {
+                // Reset summary if no station selected
+                document.getElementById('summary-station').textContent = '-';
+                document.getElementById('summary-datetime').textContent = '-';
+                document.getElementById('summary-duration').textContent = '-';
+                document.getElementById('summary-connector').textContent = '-';
+                document.getElementById('summary-speed').textContent = '-';
+                document.getElementById('summary-cost').textContent = '-';
+            }
+        }
+
+        // Handle booking submission
+        function handleBooking() {
+            const stationSelect = document.getElementById('station-select');
+            const dateInput = document.getElementById('charging-date');
+            const timeInput = document.getElementById('start-time');
+            
+            // Validate form
+            if (!stationSelect.value) {
+                alert('Please select a charging station');
+                return;
+            }
+            
+            if (!dateInput.value) {
+                alert('Please select a charging date');
+                return;
+            }
+            
+            if (!timeInput.value) {
+                alert('Please select a start time');
+                return;
+            }
+            
+            // Show loading state
+            const bookBtn = document.getElementById('book-btn');
+            const bookText = document.getElementById('book-text');
+            const bookLoader = document.getElementById('book-loader');
+            
+            bookText.style.display = 'none';
+            bookLoader.style.display = 'inline-block';
+            bookBtn.disabled = true;
+            
+            // Simulate API call
+            setTimeout(() => {
+                // Get booking details
+                const stationId = parseInt(stationSelect.value);
+                const station = stations.find(s => s.id === stationId);
+                const date = new Date(dateInput.value);
+                const displayDate = date.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+                const duration = parseInt(document.getElementById('duration').value);
+                const cost = (duration * station.price).toFixed(2);
+                
+                // Update confirmation modal
+                document.getElementById('confirm-station').textContent = station.name;
+                document.getElementById('confirm-datetime').textContent = `${displayDate}, ${timeInput.value}`;
+                document.getElementById('confirm-duration').textContent = `${duration} minutes`;
+                document.getElementById('confirm-cost').textContent = `$${cost}`;
+                
+                // Show confirmation modal
+                document.getElementById('confirmation-modal').style.display = 'flex';
+                
+                // Reset button state
+                bookText.style.display = 'inline';
+                bookLoader.style.display = 'none';
+                bookBtn.disabled = false;
+            }, 1500);
+        }
+
+        // Close modal
+        function closeModal() {
+            document.getElementById('confirmation-modal').style.display = 'none';
+        }
+
+        // Filter stations based on selected filters
+        function filterStations() {
+            const connectorFilter = document.getElementById('connector-filter').value;
+            const powerFilter = document.getElementById('power-filter').value;
+            
+            const filteredStations = stations.filter(station => {
+                // Filter by connector type
+                if (connectorFilter !== 'All Types' && !station.connectors.includes(connectorFilter)) {
+                    return false;
+                }
+                
+                // Filter by power output
+                if (powerFilter !== 'Any Power') {
+                    if (powerFilter === 'Up to 22kW' && !station.power.includes('22kW') && !station.power.includes('11kW')) {
+                        return false;
+                    }
+                    if (powerFilter === '50kW+ (Fast)' && !station.power.includes('50kW')) {
+                        return false;
+                    }
+                    if (powerFilter === '150kW+ (Rapid)' && !station.power.includes('150kW') && !station.power.includes('350kW')) {
+                        return false;
+                    }
+                }
+                
+                return true;
+            });
+            
+            // Update stations list
+            const stationsList = document.getElementById('stations-list');
+            stationsList.innerHTML = '';
+            
+            if (filteredStations.length === 0) {
+                stationsList.innerHTML = '<p style="text-align: center; padding: 20px;">No stations match your filters</p>';
+                return;
+            }
+            
+            filteredStations.forEach(station => {
+                const stationCard = document.createElement('div');
+                stationCard.className = 'station-card';
+                stationCard.dataset.id = station.id;
+                
+                let statusClass = 'status-available';
+                let statusText = `${station.available} Available`;
+                
+                if (station.status === 'busy') {
+                    statusClass = 'status-busy';
+                    statusText = 'Busy';
+                } else if (station.status === 'offline') {
+                    statusClass = 'status-offline';
+                    statusText = 'Offline';
+                }
+                
+                stationCard.innerHTML = `
+                    <div class="station-info">
+                        <h3>${station.name}</h3>
+                        <p><i class="fas fa-map-marker-alt"></i> ${getRandomDistance()} away</p>
+                        <p>${station.connectors.length} Connectors • ${station.power} Charging</p>
+                    </div>
+                    <div class="station-status">
+                        <i class="fas fa-circle ${statusClass}"></i>
+                        <span>${statusText}</span>
+                    </div>
+                `;
+                
+                stationCard.addEventListener('click', () => selectStation(station.id));
+                stationsList.appendChild(stationCard);
+            });
+        }
+
+        // Helper function to generate random distances
+        function getRandomDistance() {
+            const distances = ['0.5 km', '1.2 km', '2.5 km', '3.1 km', '4.7 km', '5.3 km'];
+            return distances[Math.floor(Math.random() * distances.length)];
+        }
+    </script>
+</body>
+</html>
